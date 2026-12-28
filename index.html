@@ -104,7 +104,6 @@ nav{grid-template-columns:repeat(4,1fr)}
 button.mute.on{background:var(--red);border-color:var(--red);color:#fff}
 button.solo.on{background:var(--amber);border-color:var(--amber);color:#000}
 @media(min-width:900px) and (min-height:601px){body.desk #p-mixer{display:block;grid-column:2}body.desk #p-eq{grid-row:span 4}}
-/* phone held sideways: meters and tabs on the left, controls on the right */
 @media(orientation:landscape) and (max-height:600px){
   body{padding:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
   main{flex:1;min-height:0;width:100%;max-width:none;margin:0;display:grid;grid-template-columns:minmax(250px,38%) 1fr;grid-template-rows:minmax(0,1fr);gap:8px;padding:6px 8px 0}
@@ -123,7 +122,6 @@ button.solo.on{background:var(--amber);border-color:var(--amber);color:#000}
   .strip .dial{width:38px;height:38px}.strip .dial i::after{height:8px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #needles{height:110px}
-  /* graph first, so it is fully visible without scrolling */
   #p-eq .panel{display:flex;flex-direction:column;padding:6px}
   #p-eq .panel>*{flex:none}
   #graph{order:-1;margin-bottom:6px;height:max(150px,calc(100vh - 74px));height:max(150px,calc(100dvh - 74px))}
@@ -273,7 +271,6 @@ const db=v=>(v>0?'+':'')+v.toFixed(1)+' dB';
 
 const ICON_PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15L20 12z"/></svg>',ICON_PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>';
 
-/* ---------- Settings state ---------- */
 const COLORS=['#ff6b6b','#ff9f43','#feca57','#3ddc84','#1dd1a1','#5aa9ff','#a29bfe','#ff6bd6'];
 const TYPES={highpass:'High pass',lowshelf:'Low shelf',peaking:'Bell',highshelf:'High shelf',lowpass:'Low pass',notch:'Notch'};
 const BANDS=()=>[['highpass',30],['lowshelf',100],['peaking',250],['peaking',600],['peaking',1500],['peaking',3500],['highshelf',8000],['lowpass',18000]]
@@ -288,14 +285,12 @@ const changed=()=>{
   if(opts.remember&&cur){songs[cur.key]=JSON.parse(JSON.stringify(st));const k=Object.keys(songs);if(k.length>500)delete songs[k[0]];store.set('songs',songs)}
 };
 
-/* ---------- Audio chain (live and export) ---------- */
 function impulse(c){
   const b=c.createBuffer(2,c.sampleRate*2,c.sampleRate);
   for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
   return b;
 }
 const gain=c=>c.createGain();
-/* noise gate runs as an audio worklet so it can follow the level smoothly */
 const GATE_URL=URL.createObjectURL(new Blob([`registerProcessor('gate',class extends AudioWorkletProcessor{
   static get parameterDescriptors(){return [{name:'threshold',defaultValue:-80},{name:'release',defaultValue:.15}]}
   constructor(){super();this.env=0;this.g=1}
@@ -313,7 +308,6 @@ const GATE_URL=URL.createObjectURL(new Blob([`registerProcessor('gate',class ext
 })`],{type:'text/javascript'}));
 const lr4=(c,list)=>list.flatMap(([type,f])=>[0,1].map(()=>{const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=-3.01;return n}));
 const chain=nodes=>nodes.reduce((a,b)=>(a.connect(b),b));
-/* Web Audio compressors add their own makeup gain; this cancels it so levels stay honest */
 const unmake=(thr,ratio)=>10**(.6*thr*(1-1/ratio)/20);
 function build(c,source,output){
   const input=gain(c);input.channelCount=2;input.channelCountMode='explicit';
@@ -331,7 +325,7 @@ function build(c,source,output){
   side.channelCount=low.channelCount=1;side.channelCountMode=low.channelCountMode='explicit';
   norm.connect(vs);vs.connect(side,0);vs.connect(minus,1);minus.connect(side);
   side.connect(top).connect(kara);norm.connect(low).connect(lows).connect(kara);kara.connect(front);
-  /* gate, de-esser, then EQ */
+
   const gateIn=gain(c),gateOut=gain(c);let gate=null;
   front.connect(gateIn);gateIn.connect(gateOut);
   const dsOff=gain(c),dsOn=gain(c),dsSum=gain(c),ess=c.createDynamicsCompressor(),essOut=gain(c);
@@ -340,7 +334,6 @@ function build(c,source,output){
   chain([dsSum,...bands,...graphic,shaper,comp,makeup]);
   const post=gain(c),direct=gain(c),mbSum=gain(c);
   makeup.connect(direct).connect(post);mbSum.connect(post);
-  /* 3 band compressor: crossovers at 200 Hz and 3 kHz */
   const mb=[[['lowpass',200]],[['highpass',200],['lowpass',3000]],[['highpass',3000]]].map(list=>{
     const nodes=list.flatMap(([type,f])=>[0,1].map(()=>{const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=-3.01;return n}));
     const cp=c.createDynamicsCompressor(),out=gain(c);
@@ -353,7 +346,6 @@ function build(c,source,output){
   mix.connect(split);
   split.connect(ll,0);split.connect(lr,1);split.connect(rl,0);split.connect(rr,1);
   ll.connect(merge,0,0);lr.connect(merge,0,0);rl.connect(merge,0,1);rr.connect(merge,0,1);
-  /* 4 channel mixer by frequency range */
   const mixIn=gain(c),mixOut=gain(c),flat=gain(c),sum=gain(c);
   flat.connect(mixOut);sum.connect(mixOut);
   const strips=[[['lowpass',200]],[['highpass',200],['lowpass',1000]],[['highpass',1000],['lowpass',5000]],[['highpass',5000]]].map(list=>{
@@ -416,7 +408,6 @@ function setBands(nodes,bands){
   nodes.forEach((n,i)=>{
     const b=bands[i];
     n.type=b.on?b.type:'allpass';n.frequency.value=b.f;n.gain.value=b.g;
-    /* Web Audio measures Q of high and low pass in dB */
     n.Q.value=b.on&&(b.type==='highpass'||b.type==='lowpass')?20*Math.log10(b.q):b.q;
   });
 }
@@ -430,7 +421,6 @@ function initAudio(){
     out.connect(an).connect(monitor=gain(ctx)).connect(ctx.destination);mainOut=out;setMonitor();
     const s=ctx.createChannelSplitter(2);out.connect(s);
     anL=ctx.createAnalyser();anR=ctx.createAnalyser();anL.fftSize=anR.fftSize=1024;s.connect(anL,0);s.connect(anR,1);
-    /* K-weighted copy for the loudness reading */
     const shelf=ctx.createBiquadFilter(),hp=ctx.createBiquadFilter(),ks=ctx.createChannelSplitter(2);
     shelf.type='highshelf';shelf.frequency.value=1500;shelf.gain.value=4;hp.type='highpass';hp.frequency.value=38;hp.Q.value=-6;
     out.connect(shelf).connect(hp).connect(ks);
@@ -445,7 +435,7 @@ const apply=()=>{
 };
 let songGain=0;const opts=store.get('opts',{remember:false,loud:false}),songs=store.get('songs',{});
 
-/* ---------- Knobs ---------- */
+
 function knob(parent,label,min,max,def,fmt,get,set,log){
   const el=document.createElement('div');el.className='knob';el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',label);
   el.innerHTML=`<span>${label}</span><div class="dial"><i></i></div><b></b>`;
@@ -495,7 +485,7 @@ const bandShows=[
 function toggle(id,key){$(id).onclick=()=>{st[key]=!st[key];refresh();changed()}}
 toggle('limiter','limiter');toggle('mono','mono');toggle('multi','multi');toggle('swap','swap');toggle('invert','invert');
 
-/* ---------- Parametric EQ graph ---------- */
+
 const g=$('graph'),gx=g.getContext('2d');let drawCurve=true,dragging=false;
 const probe=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);
 const probeBands=st.bands.map(()=>probe.createBiquadFilter());
@@ -559,7 +549,7 @@ $('bandOn').onclick=()=>{band().on=!band().on;refresh();changed()};
 $('bandReset').onclick=()=>{st.bands[sel]=BANDS()[sel];refresh();changed()};
 $('bypass').onclick=()=>{bypass=!bypass;refresh();apply()};
 
-/* ---------- Graphic faders ---------- */
+
 GF.forEach((f,i)=>{
   const d=document.createElement('div');
   d.innerHTML=`<span></span><input type="range" class="v" min="-12" max="12" step="0.5" aria-label="${hz(f)} Hz"><span>${hz(f)}</span>`;
@@ -568,7 +558,7 @@ GF.forEach((f,i)=>{
 });
 $('flatFaders').onclick=()=>{st.graphic=GF.map(()=>0);refresh();changed()};
 
-/* ---------- Presets ---------- */
+
 const P=(gains,extra={})=>Object.assign({graphic:gains},extra);
 const PRESETS={
   Flat:P([0,0,0,0,0,0,0,0,0,0]),
@@ -613,7 +603,7 @@ function refresh(){
   $('hpf').classList.toggle('on',st.bands[0].on);$('hpf').textContent='HPF '+(st.bands[0].on?hz(st.bands[0].f)+' Hz on':'off');
 }
 
-/* ---------- A/B setups and studio mood ---------- */
+
 let slot='A';const slots=store.get('slots',{});
 function useSlot(n){
   if(n===slot)return;
@@ -630,14 +620,14 @@ function setMood(m){
 }
 $('mood').onchange=e=>setMood(e.target.value);
 
-/* ---------- Smart options, preset files, loop and zoom ---------- */
+
 function showOpts(){
   $('remember').classList.toggle('on',opts.remember);$('autoLoud').classList.toggle('on',opts.loud);
   $('loudText').textContent=opts.loud?'This song: '+db(songGain):'';
 }
 $('remember').onclick=()=>{opts.remember=!opts.remember;store.set('opts',opts);showOpts();if(opts.remember)changed()};
 $('autoLoud').onclick=()=>{opts.loud=!opts.loud;store.set('opts',opts);showOpts();apply()};
-/* only known settings with the right type are taken from a preset file */
+
 function cleanPreset(p){
   const d=DEF();
   for(const k in d){
@@ -666,7 +656,7 @@ $('loopClear').onclick=()=>{la=lbEnd=null;showLoop()};
 let zoom=1,viewStart=0,held=false;
 document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoom=+b.dataset.z;document.querySelectorAll('[data-z]').forEach(x=>x.classList.toggle('on',x===b))});
 
-/* ---------- Mixer, monitor, test tone and undo ---------- */
+
 ['LOW','LO MID','HI MID','HIGH'].forEach((name,i)=>{
   const d=document.createElement('div');d.className='strip';
   d.innerHTML=`<h3 style="color:${COLORS[[0,2,3,5][i]]}">${name}</h3><div></div><div class="lane"><input type="range" class="v" min="-40" max="10" step="0.5" aria-label="${name} fader"><div class="led"><i></i></div></div><span></span><button class="mute">Mute</button><button class="solo">Solo</button>`;
@@ -717,7 +707,7 @@ function travel(from,to){
 $('undo').onclick=()=>travel(past,future);
 $('redo').onclick=()=>travel(future,past);
 
-/* ---------- Tabs ---------- */
+
 [['eq','Pro EQ'],['mixer','Mixer'],['faders','Faders'],['fx','Dynamics FX'],['master','Master'],['meters','Meters'],['library','Library']].forEach(([k,n])=>{
   const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>showTab(k);$('tabs').appendChild(b);
 });
@@ -727,7 +717,7 @@ function showTab(k){
   document.body.classList.toggle('desk',['eq','mixer','faders','fx','master'].includes(k));
 }
 
-/* ---------- Library and player ---------- */
+
 let tracks=[],cur=null,loopOne=false,objectUrl=null,loading=false,wantPlay=false,peaks=null;
 function setTracks(list){tracks=list.sort((a,b)=>a.name.localeCompare(b.name));if(cur)cur=tracks.find(t=>t.key===cur.key)||cur;renderList()}
 const lists=Object.assign({Favorites:[]},store.get('lists',{}));
@@ -786,7 +776,6 @@ window.onSongs=list=>{
 };
 window.onResumeApp=()=>window.Android?.rescan();
 
-/* The whole song is read before playing, so that seeking works on Android */
 async function load(t,autoplay){
   cur=t;loading=true;wantPlay=autoplay;peaks=null;la=lbEnd=null;showLoop();songGain=0;showOpts();
   if(opts.remember&&songs[t.key]){st=cleanPreset(songs[t.key]);refresh()}
@@ -885,7 +874,6 @@ function frame(){
 }
 addEventListener('resize',()=>drawCurve=true);
 
-/* ---------- Meter page ---------- */
 const lb=new Float32Array(16384),sl=new Float32Array(1024),sr=new Float32Array(1024),loud=[];
 let peakHold=-90,lastText=0;const needle=[-40,-40];
 function meters(){
@@ -933,7 +921,6 @@ function meters(){
   }
 }
 
-/* ---------- Export ---------- */
 function toWav(b){
   const ch=b.numberOfChannels,len=b.length*ch*2,v=new DataView(new ArrayBuffer(44+len));
   const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
