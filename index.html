@@ -137,7 +137,6 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const hz=f=>f>=1000?+(f/1000).toFixed(f<10000?2:1)+'k':Math.round(f)+'';
 const db=v=>(v>0?'+':'')+v.toFixed(1)+' dB';
 
-/* ---------- Settings state ---------- */
 const COLORS=['#ff6b6b','#ff9f43','#feca57','#3ddc84','#1dd1a1','#5aa9ff','#a29bfe','#ff6bd6'];
 const TYPES={highpass:'High pass',lowshelf:'Low shelf',peaking:'Bell',highshelf:'High shelf',lowpass:'Low pass',notch:'Notch'};
 const BANDS=()=>[['highpass',30],['lowshelf',100],['peaking',250],['peaking',600],['peaking',1500],['peaking',3500],['highshelf',8000],['lowpass',18000]]
@@ -148,7 +147,6 @@ let st=Object.assign(DEF(),store.get('state',{})),sel=2,bypass=false;
 const save=()=>store.set('state',st);
 const changed=()=>{apply();save();drawCurve=true};
 
-/* ---------- Audio chain (live and export) ---------- */
 function impulse(c){
   const b=c.createBuffer(2,c.sampleRate*2,c.sampleRate);
   for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
@@ -219,7 +217,7 @@ function initAudio(){
 }
 const apply=()=>fx&&fx.apply();
 
-/* ---------- Knobs ---------- */
+
 function knob(parent,label,min,max,def,fmt,get,set,log){
   const el=document.createElement('div');el.className='knob';el.tabIndex=0;el.setAttribute('role','slider');el.setAttribute('aria-label',label);
   el.innerHTML=`<span>${label}</span><div class="dial"><i></i></div><b></b>`;
@@ -258,7 +256,7 @@ const bandShows=[
 function toggle(id,key){$(id).onclick=()=>{st[key]=!st[key];refresh();changed()}}
 toggle('limiter','limiter');toggle('mono','mono');
 
-/* ---------- Parametric EQ graph ---------- */
+
 const g=$('graph'),gx=g.getContext('2d');let drawCurve=true,dragging=false;
 const probe=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);
 const probeBands=st.bands.map(()=>probe.createBiquadFilter());
@@ -322,7 +320,7 @@ $('bandOn').onclick=()=>{band().on=!band().on;refresh();changed()};
 $('bandReset').onclick=()=>{st.bands[sel]=BANDS()[sel];refresh();changed()};
 $('bypass').onclick=()=>{bypass=!bypass;refresh();apply()};
 
-/* ---------- Graphic faders ---------- */
+
 GF.forEach((f,i)=>{
   const d=document.createElement('div');
   d.innerHTML=`<span></span><input type="range" class="v" min="-12" max="12" step="0.5" aria-label="${hz(f)} Hz"><span>${hz(f)}</span>`;
@@ -331,7 +329,7 @@ GF.forEach((f,i)=>{
 });
 $('flatFaders').onclick=()=>{st.graphic=GF.map(()=>0);refresh();changed()};
 
-/* ---------- Presets ---------- */
+
 const P=(gains,extra={})=>Object.assign({graphic:gains},extra);
 const PRESETS={
   Flat:P([0,0,0,0,0,0,0,0,0,0]),
@@ -369,7 +367,6 @@ function refresh(){
   $('bypass').classList.toggle('on',bypass);drawCurve=true;
 }
 
-/* ---------- Tabs ---------- */
 [['eq','Pro EQ'],['faders','Faders'],['fx','Dynamics FX'],['master','Master'],['library','Library']].forEach(([k,n])=>{
   const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>showTab(k);$('tabs').appendChild(b);
 });
@@ -378,7 +375,6 @@ function showTab(k){
   [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));drawCurve=true;
 }
 
-/* ---------- Library and player ---------- */
 let tracks=[],cur=null,loopOne=false,objectUrl=null,loading=false,wantPlay=false,peaks=null;
 function setTracks(list){tracks=list.sort((a,b)=>a.name.localeCompare(b.name));if(cur)cur=tracks.find(t=>t.key===cur.key)||cur;renderList()}
 function renderList(){
@@ -404,7 +400,6 @@ window.onSongs=list=>{
 };
 window.onResumeApp=()=>window.Android?.rescan();
 
-/* The whole song is read before playing, so that seeking works on Android */
 async function load(t,autoplay){
   cur=t;loading=true;wantPlay=autoplay;peaks=null;
   audio.pause();audio.removeAttribute('src');audio.load();
@@ -443,7 +438,6 @@ const tapWave=e=>{const r=wv.getBoundingClientRect();seekTo((e.clientX-r.left)/r
 wv.onpointerdown=e=>{wv.setPointerCapture(e.pointerId);tapWave(e)};
 wv.onpointermove=e=>{if(e.buttons)tapWave(e)};
 
-/* ---------- Meters and drawing ---------- */
 const vu=$('vu'),vx=vu.getContext('2d'),buf=new Float32Array(1024),hold=[-60,-60];
 function frame(){
   requestAnimationFrame(frame);
@@ -467,7 +461,6 @@ function frame(){
 }
 addEventListener('resize',()=>drawCurve=true);
 
-/* ---------- Record and export ---------- */
 function toWav(b){
   const ch=b.numberOfChannels,len=b.length*ch*2,v=new DataView(new ArrayBuffer(44+len));
   const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
